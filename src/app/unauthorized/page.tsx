@@ -1,0 +1,1 @@
+import Link from 'next/link';export default function Page(){return <main className='center'><h1>Access pending approval</h1><p>Your account has no active organization membership. Ask your administrator for an invitation or approval.</p><Link href='/auth/login'>Return to sign in</Link><form action='/auth/logout' method='post'><button>Sign out</button></form></main>}

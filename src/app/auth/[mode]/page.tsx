@@ -1,0 +1,1 @@
+import {redirect} from 'next/navigation';export default async function Page({params}:{params:Promise<{mode:string}>}){const routes:Record<string,string>={login:'/login',signup:'/register',forgot:'/forgot-password',reset:'/reset-password',verify:'/verify-email'};redirect(routes[(await params).mode]||'/login')}

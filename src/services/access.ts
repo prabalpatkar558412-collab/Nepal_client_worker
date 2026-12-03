@@ -1,0 +1,1 @@
+export const roles=['Super Admin','Admin','HR Manager','Recruitment Officer','Documentation Officer','Accountant','Staff'] as const; export function canEnter(member:{status:string}|null){return member?.status==='active'}

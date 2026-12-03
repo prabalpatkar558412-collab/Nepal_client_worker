@@ -1,0 +1,24 @@
+-- Apply after 0001_foundation.sql. Approval fields are server managed.
+alter table public.profiles add column full_name text, add column email text, add column phone text, add column avatar_url text, add column requested_organization text, add column terms_accepted_at timestamptz, add column account_status text not null default 'pending' check(account_status in ('pending','approved','suspended'));
+alter table public.organizations add column status text not null default 'active' check(status in ('active','suspended'));
+alter table public.organizations add column organization_name text generated always as (name) stored;
+alter table public.roles add column description text;
+alter table public.organization_members add column id uuid not null default gen_random_uuid() unique, add column role_id uuid references public.roles, add column membership_status text generated always as (status) stored;
+alter table public.audit_logs add column action text generated always as (event) stored;
+update public.roles set name='Admin' where name='Administrator';
+create unique index profiles_email_unique on public.profiles(lower(email)) where email is not null;
+create index profiles_status on public.profiles(account_status);
+create index user_roles_role on public.user_roles(role_id);
+drop policy profile_update on public.profiles;
+-- No direct client updates: metadata and approval must never be conflated.
+create or replace function public.is_member(org uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.organization_members m join public.profiles p on p.id=m.user_id join public.organizations o on o.id=m.organization_id where m.organization_id=org and m.user_id=auth.uid() and m.status='active' and p.account_status='approved' and o.status='active') $$;
+create function public.create_user_profile() returns trigger language plpgsql security definer set search_path='' as $$ begin insert into public.profiles(id,full_name,email,phone,avatar_url,requested_organization,account_status) values(new.id,left(coalesce(new.raw_user_meta_data->>'full_name',new.raw_user_meta_data->>'name',''),120),new.email,left(new.raw_user_meta_data->>'phone',30),new.raw_user_meta_data->>'avatar_url',left(new.raw_user_meta_data->>'requested_organization',160),'pending'); return new; end $$;
+create trigger create_profile after insert on auth.users for each row execute function public.create_user_profile();
+insert into public.profiles(id,email,full_name) select id,email,left(coalesce(raw_user_meta_data->>'full_name',''),120) from auth.users on conflict(id) do nothing;
+-- Only trusted database operators may bootstrap an administrator.
+create function public.provision_initial_admin(target_user uuid, company_name text) returns uuid language plpgsql security definer set search_path='' as $$ declare org uuid; admin_role uuid; begin if exists(select 1 from public.user_roles ur join public.roles r on r.id=ur.role_id where r.name in ('Super Admin','Admin')) then raise exception 'An administrator already exists'; end if; if not exists(select 1 from auth.users where id=target_user and email_confirmed_at is not null) then raise exception 'Verified user required'; end if; insert into public.organizations(name) values(company_name) returning id into org; update public.profiles set account_status='approved' where id=target_user; select id into admin_role from public.roles where name='Admin'; insert into public.organization_members(organization_id,user_id,status,role_id) values(org,target_user,'active',admin_role); insert into public.user_roles(organization_id,user_id,role_id) values(org,target_user,admin_role); insert into public.audit_logs(organization_id,user_id,event) values(org,target_user,'initial_admin_provisioned'); return org; end $$;
+revoke all on function public.provision_initial_admin(uuid,text) from public,anon,authenticated;
+revoke all on function public.create_user_profile() from public,anon,authenticated;
+-- Approved administrators can approve profiles only within their active organization.
+create function public.approve_member(target_org uuid,target_user uuid) returns void language plpgsql security definer set search_path='' as $$ begin if not public.has_permission(target_org,'members.manage') then raise exception 'Forbidden'; end if; if not exists(select 1 from public.organization_members where organization_id=target_org and user_id=target_user) then raise exception 'Membership required'; end if; update public.profiles set account_status='approved' where id=target_user; update public.organization_members set status='active' where organization_id=target_org and user_id=target_user; insert into public.audit_logs(organization_id,user_id,event) values(target_org,auth.uid(),'member_approved'); end $$;
+revoke all on function public.approve_member(uuid,uuid) from public;grant execute on function public.approve_member(uuid,uuid) to authenticated;

@@ -1,0 +1,1 @@
+import {NextResponse,type NextRequest} from 'next/server';export async function DELETE(req:NextRequest){if(req.headers.get('origin')!==req.nextUrl.origin)return new NextResponse(null,{status:403});const response=NextResponse.json({ok:true});response.cookies.delete('hr_recovery');return response}
