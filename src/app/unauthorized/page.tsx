@@ -1,1 +1,6 @@
-import Link from 'next/link';export default function Page(){return <div className='auth-card premium-auth approval-card'><h1>Access pending approval</h1><p>Your account has no active organization membership. Ask your administrator for an invitation or approval.</p><Link href='/auth/login'>Return to sign in</Link><form action='/auth/logout' method='post'><button>Sign out</button></form></div>}
+﻿import {configured,supabase} from '@/lib/supabase/server';
+import {redirect} from 'next/navigation';
+import AccessDenied from '@/components/auth/access-denied';
+import {workspaceModule} from '@/services/workspace-modules';
+export const dynamic='force-dynamic';
+export default async function Page({searchParams}:{searchParams:Promise<{module?:string}>}){if(!configured())redirect('/login');const client=await supabase();const {data:{user}}=await client.auth.getUser();if(!user)redirect('/login');const {module=''}=await searchParams;return <AccessDenied moduleName={workspaceModule(module)?.name||'ERP workspace'}/>}

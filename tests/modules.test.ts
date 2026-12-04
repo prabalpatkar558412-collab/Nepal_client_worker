@@ -1,0 +1,2 @@
+﻿import {test} from 'node:test';import assert from 'node:assert/strict';import {workspaceModule} from '../src/services/workspace-modules';
+test('module permission mapping is allowlisted and cannot select arbitrary tables',()=>{assert.equal(workspaceModule('members')?.permission,'members.manage');assert.equal(workspaceModule('audit')?.permission,'audit.read');assert.equal(workspaceModule('settings')?.permission,'settings.manage');for(const name of ['profiles','__proto__','constructor','unknown'])assert.equal(workspaceModule(name),null)});

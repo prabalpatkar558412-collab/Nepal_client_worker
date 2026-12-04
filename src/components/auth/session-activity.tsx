@@ -1,0 +1,4 @@
+"use client";
+import {useEffect} from 'react';
+import {useRouter} from 'next/navigation';
+export default function SessionActivity(){const router=useRouter();useEffect(()=>{let active=true;const events=['pointerdown','keydown','scroll','touchstart'];const activity=()=>{active=true};events.forEach(e=>window.addEventListener(e,activity,{passive:true}));async function check(){if(document.hidden)return;try{const response=await fetch('/auth/activity',{method:'POST',redirect:'follow',credentials:'same-origin'});if(response.redirected&&new URL(response.url).pathname==='/session-expired')router.replace('/session-expired')}catch{/* Connectivity failures are not session expiration. */}}const timer=setInterval(()=>{if(active){active=false;void check()}},30000);return()=>{clearInterval(timer);events.forEach(e=>window.removeEventListener(e,activity))}},[router]);return null}

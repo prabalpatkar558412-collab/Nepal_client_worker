@@ -1,0 +1,3 @@
+﻿import {test} from 'node:test';import assert from 'node:assert/strict';import {inactivityMs,confirmedExpiry} from '../src/services/session-policy';
+test('inactivity is opt-in and bounded',()=>{for(const value of [undefined,'','bad','0','-1','1441'])assert.equal(inactivityMs(value),0);assert.equal(inactivityMs('30'),1800000)});
+test('only explicit terminal auth errors count as expiration',()=>{assert.equal(confirmedExpiry('session_expired'),true);assert.equal(confirmedExpiry('refresh_token_not_found'),true);for(const code of [undefined,'network_error','unexpected_failure','over_request_rate_limit'])assert.equal(confirmedExpiry(code),false)});

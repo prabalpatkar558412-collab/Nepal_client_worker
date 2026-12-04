@@ -1,0 +1,2 @@
+﻿export const workspaceModules={members:{name:'User management',permission:'members.manage',table:'organization_members',columns:'user_id,status,created_at'},settings:{name:'Organization settings',permission:'settings.manage',table:'organization_settings',columns:'organization_id,settings,updated_at'},audit:{name:'Audit logs',permission:'audit.read',table:'audit_logs',columns:'id,event,created_at'}} as const;
+export function workspaceModule(value:string){return Object.hasOwn(workspaceModules,value)?workspaceModules[value as keyof typeof workspaceModules]:null}
