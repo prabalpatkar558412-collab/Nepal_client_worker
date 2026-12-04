@@ -15,6 +15,6 @@ export async function GET(req:NextRequest){
   await client.rpc('record_auth_event',{event_name:'sign_in'});
   const response=NextResponse.redirect(new URL(recovery?'/reset-password':'/dashboard',req.url));
   if(recovery)response.cookies.set('hr_recovery',data.user.id,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:600});
-  response.cookies.delete('hr_activity');response.cookies.delete('hr_expired');return response;
+  response.cookies.delete('hr_lifetime');response.cookies.delete('hr_activity');response.cookies.delete('hr_expired');return response;
  }catch{return failure(null)}
 }

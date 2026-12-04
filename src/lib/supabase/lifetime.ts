@@ -1,0 +1,5 @@
+import 'server-only';
+import {createHmac,timingSafeEqual} from 'node:crypto';
+export const duration=(remember:boolean)=>remember?60*60*24*30:60*60*8;
+export function signLifetime(userId:string,remember:boolean){const secret=process.env.AUTH_SESSION_SECRET;if(!secret||secret.length<32)throw new Error('Session policy unavailable');const body=Buffer.from(JSON.stringify({id:userId,until:Date.now()+duration(remember)*1000,remember})).toString('base64url');return body+'.'+createHmac('sha256',secret).update(body).digest('base64url')}
+export function readLifetime(value:string|undefined,userId:string){try{const secret=process.env.AUTH_SESSION_SECRET;if(!secret||secret.length<32||!value)return null;const [body,sig]=value.split('.');const expected=createHmac('sha256',secret).update(body).digest();const actual=Buffer.from(sig,'base64url');if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return null;const parsed=JSON.parse(Buffer.from(body,'base64url').toString());return parsed.id===userId&&Number.isFinite(parsed.until)&&parsed.until>Date.now()?parsed:null}catch{return null}}
